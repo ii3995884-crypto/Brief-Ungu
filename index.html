@@ -1,0 +1,68 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Brief Klip Ungu</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#17102b;color:#f3efff;margin:0;padding:20px}
+.card{max-width:720px;margin:16px auto;background:#241845;border-radius:16px;padding:20px}
+input,select,textarea{width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #554a86;background:#17102b;color:#fff;margin:6px 0}
+button{background:#8b5cf6;color:#fff;border:0;padding:12px 18px;border-radius:10px;font-weight:700;cursor:pointer}
+.err{color:#ff9c9c}.ok{color:#9cffb0}video{width:100%;max-width:320px;border-radius:12px}
+small{color:#c9bfff}
+</style></head><body>
+<div class="card"><h1>Brief Klip Ungu</h1>
+<p>Tempel link brief konten.com, sistem membaca syarat dan materinya lalu membuat minimal 3 klip berbeda lengkap hook, subtitle, caption, dan hashtag.</p>
+<p><small>Halaman ini bukan halaman masuk akun dan tidak meminta email atau kata sandi.</small></p>
+<div id="claim"><label>Kode tautan pengguna</label>
+<input id="code" placeholder="BRIEF-XXXX-XXXX-XXXX">
+<button onclick="claim()">Aktifkan</button> <span id="claimMsg"></span></div>
+<div id="app" style="display:none">
+<label>Link brief konten.com</label>
+<textarea id="brief" rows="3" placeholder="https://konten.com/campaigns/.../brief"></textarea>
+<button onclick="make()">Baca Brief &amp; Edit Otomatis</button>
+<p id="msg"></p><div id="clips"></div></div></div>
+
+<div class="card"><h2>Pengaturan pemilik</h2>
+<div id="login"><input id="user" placeholder="Nama pengguna pemilik">
+<input id="pass" type="password" placeholder="Kata sandi pemilik">
+<button onclick="login()">Masuk pemilik</button> <span id="loginMsg"></span></div>
+<div id="admin" style="display:none">
+<label>Nama pengguna</label><input id="gname" placeholder="Nama pengguna">
+<label>Masa aktif</label><select id="gdur">
+<option value="1j">1 jam (masa coba)</option><option value="7h">7 hari</option>
+<option value="30h" selected>30 hari</option><option value="90h">90 hari</option>
+<option value="365h">365 hari</option></select>
+<button onclick="createGrant()">Buat tautan pengguna</button>
+<p id="grantOut"></p><div id="grants"></div><h3>Proyek pengguna</h3><div id="projects"></div>
+</div></div>
+<script>
+const $=id=>document.getElementById(id);
+async function api(path,opts={}){const r=await fetch(path,{headers:{'Content-Type':'application/json'},...opts});
+ const d=await r.json().catch(()=>({})); if(!r.ok) throw new Error(d.error||'Gagal.'); return d;}
+async function claim(){try{const d=await api('/api/claim',{method:'POST',body:JSON.stringify({code:$('code').value})});
+ $('claimMsg').innerHTML='<span class="ok">Aktif untuk '+d.name+'</span>';$('app').style.display='block';}
+ catch(e){$('claimMsg').innerHTML='<span class="err">'+e.message+'</span>';}}
+async function make(){$('msg').textContent='Membaca brief dan membuat klip, tunggu ya...';$('clips').innerHTML='';
+ try{const d=await api('/api/brief',{method:'POST',body:JSON.stringify({url:$('brief').value})});
+ $('msg').innerHTML='<span class="ok">Selesai, '+d.clips.length+' klip jadi.</span>';
+ $('clips').innerHTML=d.clips.map(c=>'<div><h3>'+c.hook+'</h3><video controls src="/files/'+c.id+'"></video>'+
+ '<p>'+c.caption+'<br>'+c.hashtags+'<br>Perkiraan FYP: '+c.fyp+'% (perkiraan, bukan jaminan)</p>'+
+ '<a href="/files/'+c.id+'" download><button>Unduh klip</button></a></div>').join('');}
+ catch(e){$('msg').innerHTML='<span class="err">'+e.message+'</span>';}}
+async function login(){try{await api('/api/admin/login',{method:'POST',body:JSON.stringify({username:$('user').value,password:$('pass').value})});
+ $('login').style.display='none';$('admin').style.display='block';loadAdmin();}
+ catch(e){$('loginMsg').innerHTML='<span class="err">'+e.message+'</span>';}}
+async function createGrant(){try{const d=await api('/api/admin/grants',{method:'POST',
+ body:JSON.stringify({name:$('gname').value,duration:$('gdur').value})});
+ $('grantOut').innerHTML='Tautan: <b>'+location.origin+d.link+'</b><br>Kode: <b>'+d.code+'</b>';loadAdmin();}
+ catch(e){$('grantOut').innerHTML='<span class="err">'+e.message+'</span>';}}
+async function act(id,kind){await api('/api/admin/grants/'+id+'/'+kind,{method:'POST',body:JSON.stringify({duration:'30h'})});loadAdmin();}
+async function loadAdmin(){const gs=await api('/api/admin/grants');
+ $('grants').innerHTML=gs.map(g=>'<p><b>'+g.name+'</b> — sisa '+Math.round(g.remaining_ms/3600000)+' jam'+
+ (g.revoked?' (dicabut)':'')+' <button onclick="act('+g.id+',\'extend\')">Perpanjang 30 hari</button>'+
+ ' <button onclick="act('+g.id+',\'revoke\')">Cabut</button></p>').join('');
+ const ps=await api('/api/admin/projects');
+ $('projects').innerHTML=ps.map(p=>'<p>'+(p.grant_name||'pemilik')+' — '+p.status+' — '+p.brief_url+'</p>').join('');}
+(async()=>{const q=new URLSearchParams(location.search);if(q.get('kode')){$('code').value=q.get('kode');claim();}
+ const me=await api('/api/me');if(me.grant)$('app').style.display='block';
+ if(me.admin){$('login').style.display='none';$('admin').style.display='block';loadAdmin();}})();
+</script></body></html>
