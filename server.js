@@ -120,7 +120,7 @@ const server = http.createServer(async (req, res) => {
   try {
     if (p === '/' || p === '/index.html') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      return res.end(fs.readFileSync(path.join(__dirname, 'public', 'index.html')));
+      const idx=[path.join(__dirname,'public','index.html'),path.join(__dirname,'index.html')].find(f=>fs.existsSync(f)); return res.end(fs.readFileSync(idx));
     }
     if (p === '/api/me') {
       const g = grantFromReq(req);
